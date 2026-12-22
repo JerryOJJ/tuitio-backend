@@ -206,7 +206,19 @@ the indexer may go without advancing before `/readyz` reports not-ready,
 default 120), `DB_CONNECT_MAX_WAIT_SECONDS` (how long to retry the initial
 database connection on boot before exiting, so a database that is still waking
 or was just recreated does not crash-loop the service; default 60, 0 to fail
-fast).
+fast), `AUTH_ENABLED` (require credentials on `/api/*`), `AUTH_JWKS_URL`
+(RS256 signing keys; leave empty for API-key-only), `AUTH_ISSUER` and
+`AUTH_AUDIENCE` (optional JWT claim checks).
+
+### Authentication
+
+`/api/*` is public by default. Set `AUTH_ENABLED=true` to require either an
+`Authorization: Bearer <JWT>` header with an RS256 token signed by a key in
+`AUTH_JWKS_URL`, or an `X-API-Key` header whose key is active in the
+`api_keys` table. Rejected requests get `401` with an
+`application/problem+json` body. Probes, `/openapi.json` and `/metrics` stay
+public. Register a key (only its SHA-256 digest is stored) with
+`store.AddAPIKey`, and disable it with `store.RevokeAPIKey`.
 
 ## Deployment
 

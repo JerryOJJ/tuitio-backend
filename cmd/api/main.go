@@ -103,12 +103,22 @@ func main() {
 	// notifications are delivered by GET /api/subscriptions/stream.
 	go notify.NewDispatcher(st).Run(ctx)
 
+	apiServer := api.New(st).
+		SetActivityBroker(broker).
+		WithReadinessMaxStale(time.Duration(cfg.ReadinessMaxStaleSeconds) * time.Second)
+	if cfg.AuthEnabled {
+		apiServer = apiServer.WithAuth(api.AuthConfig{
+			JWKSURL:  cfg.AuthJWKSURL,
+			Issuer:   cfg.AuthIssuer,
+			Audience: cfg.AuthAudience,
+			APIKeys:  st,
+		})
+	}
+	slog.Default().Info("api authentication", "mode", cfg.AuthMode())
+
 	srv := &http.Server{
-		Addr: net.JoinHostPort(cfg.Host, cfg.Port),
-		Handler: api.NewHandler(api.New(st).
-			SetActivityBroker(broker).
-			WithReadinessMaxStale(time.Duration(cfg.ReadinessMaxStaleSeconds)*time.Second),
-			cfg.AllowedOrigins, cfg.CacheMaxAge),
+		Addr:              net.JoinHostPort(cfg.Host, cfg.Port),
+		Handler:           api.NewHandler(apiServer, cfg.AllowedOrigins, cfg.CacheMaxAge),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 	// Dropping SSE clients here (rather than waiting for the shutdown timeout

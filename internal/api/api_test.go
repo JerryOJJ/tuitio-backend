@@ -15,6 +15,7 @@ import (
 	embeddedpostgres "github.com/fergusstrange/embedded-postgres"
 	"github.com/tetedu/tuitio-backend/internal/activity"
 	"github.com/tetedu/tuitio-backend/internal/store"
+	"github.com/tetedu/tuitio-backend/internal/testfixtures"
 )
 
 // TestRoutesAreWired verifies every advertised route resolves to a handler
@@ -102,27 +103,8 @@ func newTestServer(t *testing.T) *Server {
 		t.Fatalf("connect: %v", err)
 	}
 
-	events := []store.Applied{
-		{Event: "institution_registered", Ledger: 100, TxHash: "tx1", Contract: "registry", Decoded: store.UpsertInstitution{
-			Address: "GSCHOOL", Payout: "GSCHOOL", Name: "Kigali Technical College", Country: "RW", Status: "verified", RegisteredAt: 1000,
-		}},
-		{Event: "grant_created", Ledger: 102, TxHash: "tx3", Contract: "escrow", Decoded: store.UpsertGrant{
-			GrantID: 0, Sponsor: "GSPONSOR", Beneficiary: "GSTUDENT", Institution: "GSCHOOL",
-			Token: "CTOKEN", TermAmount: 500000000, TermsTotal: 3, CreatedAt: 2000,
-		}},
-		{Event: "grant_created", Ledger: 103, TxHash: "tx4", Contract: "escrow", Decoded: store.UpsertGrant{
-			GrantID: 1, Sponsor: "GSPONSOR", Beneficiary: "GSTUDENT", Institution: "GSCHOOL",
-			Token: "CTOKEN", TermAmount: 500000000, TermsTotal: 2, CreatedAt: 2100,
-		}},
-		{Event: "term_attested", Ledger: 104, TxHash: "tx5", Contract: "escrow", Decoded: store.UpsertTerm{
-			GrantID: 0, TermIndex: 0, Status: "released", AttestedAt: 3000, ReleaseAfter: 3600,
-		}},
-		{Event: "term_attested", Ledger: 105, TxHash: "tx6", Contract: "escrow", Decoded: store.UpsertTerm{
-			GrantID: 1, TermIndex: 0, Status: "disputed", AttestedAt: 3100, ReleaseAfter: 3700,
-		}},
-	}
-	if err := st.Apply(context.Background(), events, 105); err != nil {
-		t.Fatalf("apply: %v", err)
+	if err := testfixtures.Seed(context.Background(), st, testfixtures.Basic()); err != nil {
+		t.Fatalf("seed fixture: %v", err)
 	}
 	return New(st)
 }
@@ -275,19 +257,12 @@ func TestDueTermsHandler(t *testing.T) {
 	if err != nil {
 		t.Fatalf("connect: %v", err)
 	}
-	events := []store.Applied{
-		{Event: "institution_registered", Ledger: 1, TxHash: "i1", Contract: "registry", Decoded: store.UpsertInstitution{
-			Address: "GSCHOOL", Payout: "GSCHOOL", Name: "Kigali Technical College", Country: "RW", Status: "verified", RegisteredAt: 10,
-		}},
-		{Event: "grant_created", Ledger: 2, TxHash: "g0", Contract: "escrow", Decoded: store.UpsertGrant{
-			GrantID: 0, Sponsor: "GSP", Beneficiary: "GST", Institution: "GSCHOOL", Token: "CTOKEN", TermAmount: 500000000, TermsTotal: 3, CreatedAt: 100,
-		}},
-		{Event: "term_attested", Ledger: 3, TxHash: "t0", Contract: "escrow", Decoded: store.UpsertTerm{
-			GrantID: 0, TermIndex: 0, Status: "attested", AttestedAt: 200, ReleaseAfter: 1000,
-		}},
-	}
-	if err := st.Apply(context.Background(), events, 3); err != nil {
-		t.Fatalf("apply: %v", err)
+	fixture := testfixtures.DueTerms()
+	fixture.Institutions = fixture.Institutions[:1]
+	fixture.Grants = fixture.Grants[:1]
+	fixture.Terms = fixture.Terms[:1]
+	if err := testfixtures.Seed(context.Background(), st, fixture); err != nil {
+		t.Fatalf("seed due-terms fixture: %v", err)
 	}
 	mux := New(st).Routes()
 
