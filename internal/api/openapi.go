@@ -1,12 +1,38 @@
 package api
 
-import "net/http"
+import (
+	"net/http"
+	"strings"
+)
 
 // openAPISpec returns the OpenAPI 3.1 description of every route served by
 // Routes. It is built in Go (rather than committed as a static file) so the
 // route-coverage test in openapi_test.go can compare it against the live mux
 // and fail if the two drift.
 func openAPISpec() map[string]any {
+	paths := openAPIPaths()
+	// Every /api/ route accepts either credential when authentication is on.
+	// The spec records both so a generated client can offer them.
+	for path, item := range paths {
+		if !strings.HasPrefix(path, "/api/") {
+			continue
+		}
+		pathItem, ok := item.(map[string]any)
+		if !ok {
+			continue
+		}
+		op, ok := pathItem["get"].(map[string]any)
+		if !ok {
+			continue
+		}
+		op["security"] = []map[string]any{
+			{"bearerAuth": []string{}},
+			{"apiKeyAuth": []string{}},
+		}
+		if responses, ok := op["responses"].(map[string]any); ok {
+			responses["401"] = problemResponse()
+		}
+	}
 	return map[string]any{
 		"openapi": "3.1.0",
 		"info": map[string]any{
@@ -17,8 +43,24 @@ func openAPISpec() map[string]any {
 		"servers": []map[string]any{
 			{"url": "/", "description": "This service"},
 		},
-		"paths":      openAPIPaths(),
-		"components": map[string]any{"schemas": openAPISchemas()},
+		"paths": paths,
+		"components": map[string]any{
+			"schemas": openAPISchemas(),
+			"securitySchemes": map[string]any{
+				"bearerAuth": map[string]any{
+					"type":         "http",
+					"scheme":       "bearer",
+					"bearerFormat": "JWT",
+					"description":  "RS256 JWT verified against the configured JWKS endpoint.",
+				},
+				"apiKeyAuth": map[string]any{
+					"type":        "apiKey",
+					"in":          "header",
+					"name":        "X-API-Key",
+					"description": "API key looked up in the api_keys table.",
+				},
+			},
+		},
 	}
 }
 
@@ -196,6 +238,15 @@ func openAPISchemas() map[string]any {
 			"type":       "object",
 			"properties": map[string]any{"error": str()},
 		},
+		"Problem": map[string]any{
+			"type": "object",
+			"properties": map[string]any{
+				"type":   str(),
+				"title":  str(),
+				"status": integer(),
+				"detail": str(),
+			},
+		},
 		"Status": map[string]any{
 			"type":       "object",
 			"properties": map[string]any{"status": str()},
@@ -337,6 +388,19 @@ func responseRef(ref string) map[string]any {
 		"content": map[string]any{
 			"application/json": map[string]any{
 				"schema": map[string]any{"$ref": "#/components/schemas/" + ref},
+			},
+		},
+	}
+}
+
+// problemResponse documents the application/problem+json body returned for a
+// rejected credential.
+func problemResponse() map[string]any {
+	return map[string]any{
+		"description": "Authentication required or credentials rejected",
+		"content": map[string]any{
+			"application/problem+json": map[string]any{
+				"schema": map[string]any{"$ref": "#/components/schemas/Problem"},
 			},
 		},
 	}

@@ -98,12 +98,22 @@ func main() {
 
 	go ix.Run(ctx)
 
+	apiServer := api.New(st).
+		SetActivityBroker(broker).
+		WithReadinessMaxStale(time.Duration(cfg.ReadinessMaxStaleSeconds) * time.Second)
+	if cfg.AuthEnabled {
+		apiServer = apiServer.WithAuth(api.AuthConfig{
+			JWKSURL:  cfg.AuthJWKSURL,
+			Issuer:   cfg.AuthIssuer,
+			Audience: cfg.AuthAudience,
+			APIKeys:  st,
+		})
+	}
+	slog.Default().Info("api authentication", "mode", cfg.AuthMode())
+
 	srv := &http.Server{
-		Addr: net.JoinHostPort(cfg.Host, cfg.Port),
-		Handler: api.New(st).
-			SetActivityBroker(broker).
-			WithReadinessMaxStale(time.Duration(cfg.ReadinessMaxStaleSeconds)*time.Second).
-			RoutesWithCORS(cfg.AllowedOrigins, cfg.CacheMaxAge),
+		Addr:              net.JoinHostPort(cfg.Host, cfg.Port),
+		Handler:           apiServer.RoutesWithCORS(cfg.AllowedOrigins, cfg.CacheMaxAge),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 

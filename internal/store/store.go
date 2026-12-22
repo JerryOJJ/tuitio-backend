@@ -160,6 +160,13 @@ CREATE TABLE IF NOT EXISTS terms (
     PRIMARY KEY (grant_id, term_index)
 );
 
+CREATE TABLE IF NOT EXISTS api_keys (
+    key_hash   TEXT PRIMARY KEY,
+    name       TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    revoked_at TIMESTAMPTZ
+);
+
 CREATE TABLE IF NOT EXISTS activity (
     event_key TEXT PRIMARY KEY,
     ledger    BIGINT NOT NULL,
