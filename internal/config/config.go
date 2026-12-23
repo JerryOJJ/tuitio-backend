@@ -117,9 +117,10 @@ func Load() (Config, error) {
 	}
 	c.DBMaxConnLifetimeSeconds = dbMaxLife
 
-	// Authentication is opt-in: the API is read-only and public by default, so
-	// enabling it is a deployment decision, not a code change.
-	authEnabled, err := strconv.ParseBool(getenv("AUTH_ENABLED", "false"))
+	// Authentication is on by default: /api/* requires an API key or JWT out of
+	// the box. AUTH_ENABLED=false is the explicit opt-out for local development
+	// or a deliberately public instance.
+	authEnabled, err := strconv.ParseBool(getenv("AUTH_ENABLED", "true"))
 	if err != nil {
 		return c, fmt.Errorf("AUTH_ENABLED must be a boolean")
 	}

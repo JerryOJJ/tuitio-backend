@@ -35,8 +35,17 @@ type Server struct {
 	statsCacheTTL time.Duration
 }
 
+// New returns a Server whose /api/* routes require credentials: an API key in
+// the store's api_keys table, or a JWT once WithAuth sets a JWKS endpoint. Use
+// WithoutAuth only for a deliberately public server.
 func New(st *store.Store) *Server {
-	return &Server{store: st, readyMaxStale: defaultReadyMaxStale, statsCacheTTL: defaultStatsCacheTTL}
+	s := &Server{store: st, readyMaxStale: defaultReadyMaxStale, statsCacheTTL: defaultStatsCacheTTL}
+	cfg := AuthConfig{}
+	if st != nil {
+		cfg.APIKeys = st
+	}
+	s.auth = newAuthConfig(cfg)
+	return s
 }
 
 // WithStatsCacheTTL sets how long GET /api/stats may serve a cached aggregate

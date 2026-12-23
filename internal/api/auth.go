@@ -96,17 +96,29 @@ func unauthorized(detail string) *authFailure {
 	return &authFailure{status: http.StatusUnauthorized, detail: detail}
 }
 
-// WithAuth turns on authentication for /api/*. Without it every route stays
-// public, which keeps the existing read-only deployment working unchanged.
+// WithAuth sets the authentication configuration for /api/*. Authentication is
+// already on by default (see New); this adds the JWT settings and keeps the
+// server's store as the API-key lookup unless cfg.APIKeys is set.
 func (s *Server) WithAuth(cfg AuthConfig) *Server {
+	if cfg.APIKeys == nil && s.store != nil {
+		cfg.APIKeys = s.store
+	}
 	s.auth = newAuthConfig(cfg)
 	return s
 }
 
+// WithoutAuth turns authentication off so every route is public. It exists for
+// local development stacks and tests; deployments should keep the default and
+// configure credentials.
+func (s *Server) WithoutAuth() *Server {
+	s.auth = nil
+	return s
+}
+
 // AuthMiddleware requires valid credentials on /api/* requests: either an
-// RS256 bearer JWT or an X-API-Key header. Probes, the service descriptor, the
-// OpenAPI document and /metrics stay public so platform health checks and docs
-// do not need credentials.
+// RS256 bearer JWT or an X-API-Key header. It is installed by default in New.
+// Probes, the service descriptor, the OpenAPI document and /metrics stay public
+// so platform health checks and docs do not need credentials.
 func (s *Server) AuthMiddleware(next http.Handler) http.Handler {
 	if s.auth == nil {
 		return next

@@ -230,13 +230,44 @@ func TestAuthLeavesNonAPIRoutesPublic(t *testing.T) {
 	}
 }
 
-func TestAuthDisabledWithoutConfig(t *testing.T) {
+func TestAuthRequiredByDefault(t *testing.T) {
 	srv := New(nil)
 	h := srv.AuthMiddleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
 	}))
+	rec := doAuthRequest(t, h, "/api/stats", nil)
+	if rec.Code != http.StatusUnauthorized {
+		t.Errorf("status = %d, want 401 on a default server", rec.Code)
+	}
+	if ct := rec.Header().Get("Content-Type"); ct != "application/problem+json" {
+		t.Errorf("content-type = %q, want application/problem+json", ct)
+	}
+}
+
+func TestAuthDefaultChainProtectsAPIRoutesOnly(t *testing.T) {
+	h := New(nil).RoutesWithCORS(nil)
+	if rec := doAuthRequest(t, h, "/api/stats", nil); rec.Code != http.StatusUnauthorized {
+		t.Errorf("/api/stats: status = %d, want 401", rec.Code)
+	}
+	for _, path := range []string{"/", "/openapi.json"} {
+		if rec := doAuthRequest(t, h, path, nil); rec.Code != http.StatusOK {
+			t.Errorf("%s: status = %d, want 200", path, rec.Code)
+		}
+	}
+	for _, path := range []string{"/healthz", "/readyz", "/metrics"} {
+		if rec := doAuthRequest(t, h, path, nil); rec.Code == http.StatusUnauthorized {
+			t.Errorf("%s: status = 401, want public", path)
+		}
+	}
+}
+
+func TestAuthWithoutAuthMakesRoutesPublic(t *testing.T) {
+	srv := New(nil).WithoutAuth()
+	h := srv.AuthMiddleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	}))
 	if rec := doAuthRequest(t, h, "/api/stats", nil); rec.Code != http.StatusOK {
-		t.Errorf("status = %d, want 200 when auth is not configured", rec.Code)
+		t.Errorf("status = %d, want 200 when auth is explicitly disabled", rec.Code)
 	}
 }
 

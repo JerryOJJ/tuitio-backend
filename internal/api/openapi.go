@@ -11,8 +11,8 @@ import (
 // and fail if the two drift.
 func openAPISpec() map[string]any {
 	paths := openAPIPaths()
-	// Every /api/ route accepts either credential when authentication is on.
-	// The spec records both so a generated client can offer them.
+	// Every /api/ route requires one of the two credentials (authentication is
+	// on by default). The spec records both so a generated client can offer them.
 	for path, item := range paths {
 		if !strings.HasPrefix(path, "/api/") {
 			continue

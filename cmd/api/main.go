@@ -113,6 +113,8 @@ func main() {
 			Audience: cfg.AuthAudience,
 			APIKeys:  st,
 		})
+	} else {
+		apiServer = apiServer.WithoutAuth()
 	}
 	slog.Default().Info("api authentication", "mode", cfg.AuthMode())
 
