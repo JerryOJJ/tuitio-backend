@@ -106,7 +106,7 @@ func newTestServer(t *testing.T) *Server {
 	if err := testfixtures.Seed(context.Background(), st, testfixtures.Basic()); err != nil {
 		t.Fatalf("seed fixture: %v", err)
 	}
-	return New(st)
+	return New(st).WithoutAuth()
 }
 
 // TestInstitutionGrantsHandler verifies the resource-shaped listing returns
