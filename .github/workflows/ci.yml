@@ -67,7 +67,8 @@ jobs:
       - name: Run benchmarks
         run: go test ./internal/indexer ./internal/store -run '^$' -bench '^(BenchmarkDecodeGrantCreated|BenchmarkEncodeGrantCursor|BenchmarkEncodeInstitutionCursor|BenchmarkGrantsPageFilteredBySponsor)$' -benchmem -count=10 > candidate-benchmarks.txt
       - name: Compare against baseline
-        run: "$(go env GOPATH)/bin/benchstat" -ignore cpu -format csv benchmarks/baseline.txt candidate-benchmarks.txt > benchstat.csv
+        run: |
+          "$(go env GOPATH)/bin/benchstat" -ignore cpu -format csv benchmarks/baseline.txt candidate-benchmarks.txt > benchstat.csv
       - name: Fail on significant latency regressions above 10%
         run: python3 .github/scripts/check-benchmarks.py benchstat.csv
 

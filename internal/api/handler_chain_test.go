@@ -62,9 +62,10 @@ func TestAssembledHandlerSmoke(t *testing.T) {
 			t.Errorf("malformed service descriptor endpoint %q", endpoint)
 			continue
 		}
+		// The smoke test can only safely probe GET endpoints; mutating
+		// endpoints (POST/DELETE, e.g. the subscriptions API) are advertised in
+		// the descriptor but exercised by their own handler tests.
 		if method != http.MethodGet {
-			// Only GET endpoints are exercised below; write endpoints are
-			// covered by their own handler tests.
 			continue
 		}
 		target = replacements.Replace(target)
