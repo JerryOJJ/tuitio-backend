@@ -6,3 +6,9 @@
 *.log
 .devstack/
 .toolchain/
+
+# Terraform working files and local state.
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan

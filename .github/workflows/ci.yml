@@ -7,7 +7,11 @@ on:
 
 jobs:
   test:
-    name: Test
+    name: Test (${{ matrix.package }})
+    strategy:
+      fail-fast: false
+      matrix:
+        package: [store, api, indexer, reconcile]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -26,10 +30,23 @@ jobs:
           path: ~/.embedded-postgres-go
           key: ${{ runner.os }}-embedded-postgres-17.5.0
 
+      - run: go test ./internal/${{ matrix.package }}
+
+  checks:
+    name: Checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.25"
+          cache: true
+
       - run: go vet ./...
       - name: Check formatting
         run: test -z "$(gofmt -l .)" || (gofmt -l . && exit 1)
-      - run: go test ./... -v
+      - name: Test remaining packages
+        run: go test ./internal/activity ./internal/chain ./internal/config ./internal/log ./internal/metrics ./internal/rpc
       - name: Build binary
         run: go build ./...
 

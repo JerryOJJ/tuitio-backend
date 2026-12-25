@@ -13,6 +13,7 @@ type Config struct {
 	RpcURL                   string
 	RegistryContract         string
 	EscrowContract           string
+	IndexerEnabled           bool
 	StartLedger              uint32
 	PollSeconds              int
 	ReconcileIntervalSeconds int // 0 = automatic periodic pass disabled
@@ -37,6 +38,7 @@ func Load() (Config, error) {
 		RpcURL:           os.Getenv("SOROBAN_RPC_URL"),
 		RegistryContract: os.Getenv("REGISTRY_CONTRACT"),
 		EscrowContract:   os.Getenv("ESCROW_CONTRACT"),
+		IndexerEnabled:   true,
 		Port:             getenv("PORT", "8080"),
 		Host:             getenv("HOST", "0.0.0.0"),
 	}
@@ -49,6 +51,11 @@ func Load() (Config, error) {
 	if c.RegistryContract == "" || c.EscrowContract == "" {
 		return c, fmt.Errorf("REGISTRY_CONTRACT and ESCROW_CONTRACT are required")
 	}
+	indexerEnabled, err := strconv.ParseBool(getenv("INDEXER_ENABLED", "true"))
+	if err != nil {
+		return c, fmt.Errorf("INDEXER_ENABLED must be a boolean")
+	}
+	c.IndexerEnabled = indexerEnabled
 
 	var allowedOrigins []string
 	if raw := os.Getenv("ALLOWED_ORIGINS"); raw != "" {

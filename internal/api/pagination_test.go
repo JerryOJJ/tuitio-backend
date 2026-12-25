@@ -22,14 +22,14 @@ func newTestStoreForAPI(t *testing.T) *store.Store {
 		RuntimePath(dir).
 		DataPath(dir + "/data").
 		Username("tuitio").Password("tuitio").Database("tuitio").
-		Port(9877).
+		Port(9883).
 		Logger(io.Discard)
 	pg := embeddedpostgres.NewDatabase(cfg)
 	if err := pg.Start(); err != nil {
 		t.Fatalf("start embedded postgres: %v", err)
 	}
 	t.Cleanup(func() { _ = pg.Stop() })
-	st, err := store.Connect(context.Background(), "postgres://tuitio:tuitio@localhost:9877/tuitio?sslmode=disable")
+	st, err := store.Connect(context.Background(), "postgres://tuitio:tuitio@localhost:9883/tuitio?sslmode=disable")
 	if err != nil {
 		t.Fatalf("connect: %v", err)
 	}

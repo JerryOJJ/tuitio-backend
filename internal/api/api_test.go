@@ -2,10 +2,12 @@ package api
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -14,6 +16,7 @@ import (
 
 	embeddedpostgres "github.com/fergusstrange/embedded-postgres"
 	"github.com/tetedu/tuitio-backend/internal/activity"
+	"github.com/tetedu/tuitio-backend/internal/log"
 	"github.com/tetedu/tuitio-backend/internal/store"
 	"github.com/tetedu/tuitio-backend/internal/testfixtures"
 )
@@ -83,9 +86,8 @@ func TestKnownQueryParamsAccepted(t *testing.T) {
 func newTestServer(t *testing.T) *Server {
 	t.Helper()
 	dir := t.TempDir()
-	// One port per test file, because `go test ./...` runs packages in
-	// parallel: 9876 store, 9877 indexer/live, 9878-9879 indexer/recovery,
-	// 9881 reconcile, 9882 here.
+	// Each package uses a separate embedded-Postgres port so package tests can
+	// run concurrently locally and in separate CI jobs.
 	cfg := embeddedpostgres.DefaultConfig().
 		RuntimePath(dir).
 		DataPath(dir + "/data").
@@ -549,6 +551,11 @@ func TestActivityStreamDeliversEvent(t *testing.T) {
 // and never returned, so the live endpoint hung and sent nothing even though
 // the bare-mux test passed.
 func TestActivityStreamThroughFullChain(t *testing.T) {
+	oldLogger := log.Default()
+	defer log.SetDefault(oldLogger)
+	var logs bytes.Buffer
+	log.SetDefault(slog.New(slog.NewJSONHandler(&logs, &slog.HandlerOptions{Level: slog.LevelDebug})))
+
 	broker := activity.NewBroker(16)
 	srv := &Server{store: nil, broker: broker}
 	ts := httptest.NewServer(srv.RoutesWithCORS(nil))
@@ -561,6 +568,7 @@ func TestActivityStreamThroughFullChain(t *testing.T) {
 	ctx, cancel := context.WithCancel(req.Context())
 	defer cancel()
 	req = req.WithContext(ctx)
+	req.Header.Set("X-Request-Id", "trace-activity-9")
 
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
@@ -597,6 +605,18 @@ func TestActivityStreamThroughFullChain(t *testing.T) {
 	}
 	if !strings.Contains(got, "TermAttested") {
 		t.Errorf("event missing TermAttested: %q", got)
+	}
+	if got := resp.Header.Get("X-Request-Id"); got != "trace-activity-9" {
+		t.Errorf("response request id = %q, want trace-activity-9", got)
+	}
+	for _, field := range []string{
+		`"request_id":"trace-activity-9"`,
+		`"tx_hash":"0xdef"`,
+		`"msg":"activity event streamed"`,
+	} {
+		if !bytes.Contains(logs.Bytes(), []byte(field)) {
+			t.Errorf("correlated activity log missing %s: %s", field, logs.String())
+		}
 	}
 }
 

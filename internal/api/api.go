@@ -2,6 +2,7 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"io"
@@ -442,6 +443,10 @@ func (s *Server) activity(w http.ResponseWriter, r *http.Request) {
 		writeInternal(w, r, "list activity", err)
 		return
 	}
+	for _, item := range items {
+		logActivityCorrelation(r.Context(), "activity event served",
+			item.Ledger, item.TxHash, item.Contract, item.Event)
+	}
 	writeJSON(w, http.StatusOK, map[string]any{"items": items, "next_cursor": next, "next_url": nextPageURL(r, next)})
 }
 
@@ -499,9 +504,20 @@ func (s *Server) activityStream(w http.ResponseWriter, r *http.Request) {
 			if _, err := w.Write(frame); err != nil {
 				return
 			}
+			logActivityCorrelation(ctx, "activity event streamed",
+				ev.Ledger, ev.TxHash, ev.Contract, ev.Event)
 			flusher.Flush()
 		}
 	}
+}
+
+func logActivityCorrelation(ctx context.Context, msg string, ledger int64, txHash, contract, event string) {
+	slog.Default().DebugContext(ctx, msg,
+		"ledger", ledger,
+		"tx_hash", txHash,
+		"contract", contract,
+		"event", event,
+	)
 }
 
 func (s *Server) stats(w http.ResponseWriter, r *http.Request) {

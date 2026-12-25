@@ -109,6 +109,13 @@ func retryUntil(ctx context.Context, maxWait, initialBackoff, maxBackoff time.Du
 
 func (s *Store) Close() { s.pool.Close() }
 
+// ConnectionPoolStats returns the number of acquired and configured maximum
+// database connections.
+func (s *Store) ConnectionPoolStats() (acquired, maximum int32) {
+	stats := s.pool.Stat()
+	return stats.AcquiredConns(), stats.MaxConns()
+}
+
 func (s *Store) migrate(ctx context.Context) error {
 	_, err := s.pool.Exec(ctx, schema)
 	return err
